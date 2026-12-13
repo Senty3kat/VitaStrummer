@@ -1383,9 +1383,67 @@ static void cv_list(void) {
 #ifdef UI_CACHE
 static const char *cache_key(void) {
     static char key[64];
-    snprintf(key, sizeof(key), "VSGFX3 %d %d", (int)sizeof(StrPix), MAX_CV);
+    snprintf(key, sizeof(key), "VSGFX4 %d %d", (int)sizeof(StrPix), MAX_CV);
     return key;
 }
+
+#ifdef UI_CACHE
+static uint32_t g_cache_bytes;
+
+/* RLE по 32-битным пикселям: пара (повтор, цвет). Выбираем меньший из raw/RLE. */
+static void cache_blob_write(FILE *f, const void *data, size_t bytes)
+{
+    const uint32_t *p = (const uint32_t *)data;
+    size_t n = bytes / 4, runs = 0, i = 0, payload;
+    while (i < n) {
+        uint32_t v = p[i], k = 1;
+        while (i + k < n && p[i + k] == v && k < 0xffffffffu) k++;
+        runs++;
+        i += k;
+    }
+    payload = runs * 8;
+    uint32_t method = (payload + 12 < bytes + 12) ? 1u : 0u;
+    fwrite(&method, sizeof(method), 1, f);
+    uint32_t raw = (uint32_t)bytes;
+    fwrite(&raw, sizeof(raw), 1, f);
+    uint32_t sz = (uint32_t)(method ? payload : bytes);
+    fwrite(&sz, sizeof(sz), 1, f);
+    if (!method) { fwrite(data, bytes, 1, f); return; }
+    i = 0;
+    while (i < n) {
+        uint32_t v = p[i], k = 1;
+        while (i + k < n && p[i + k] == v && k < 0xffffffffu) k++;
+        fwrite(&k, sizeof(k), 1, f);
+        fwrite(&v, sizeof(v), 1, f);
+        i += k;
+    }
+}
+
+static int cache_blob_read(FILE *f, void *data, size_t bytes)
+{
+    uint32_t method, raw, sz;
+    if (fread(&method, sizeof(method), 1, f) != 1 ||
+        fread(&raw, sizeof(raw), 1, f) != 1 ||
+        fread(&sz, sizeof(sz), 1, f) != 1) return 0;
+    g_cache_bytes += 12;
+    if (raw != bytes) return 0;
+    if (!method) {
+        g_cache_bytes += sz;
+        return sz == bytes && fread(data, bytes, 1, f) == 1;
+    }
+    if (method != 1 || sz % 8 != 0) return 0;
+    uint32_t *out = (uint32_t *)data;
+    size_t n = bytes / 4, pos = 0, pairs = sz / 8;
+    g_cache_bytes += sz;
+    for (size_t i = 0; i < pairs; i++) {
+        uint32_t k, v;
+        if (fread(&k, sizeof(k), 1, f) != 1 || fread(&v, sizeof(v), 1, f) != 1) return 0;
+        if (k == 0 || pos + k > n) return 0;
+        for (uint32_t j = 0; j < k; j++) out[pos++] = v;
+    }
+    return pos == n;
+}
+#endif
 
 static void cache_save(void) {
     FILE *f = fopen(CACHE_PATH ".tmp", "wb");
@@ -1402,7 +1460,7 @@ static void cache_save(void) {
         float xy[2] = { g_cvspr[i] ? g_cvspr[i]->x : 0.0f, g_cvspr[i] ? g_cvspr[i]->y : 0.0f };
         int wh[2] = { c->px ? c->w : 0, c->px ? c->h : 0 };
         ok = fwrite(wh, sizeof(wh), 1, f) == 1 && fwrite(xy, sizeof(xy), 1, f) == 1;
-        if (ok && wh[0] > 0) ok = fwrite(c->px, (size_t)wh[0] * wh[1] * 4, 1, f) == 1;
+        if (ok && wh[0] > 0) { cache_blob_write(f, c->px, (size_t)wh[0] * wh[1] * 4); }
     }
     for (int i = 0; ok && i < N_STRINGS + N_GSTR; i++) {
         int n = i < N_STRINGS ? g_spix_n[i] : g_gpix_n[i - N_STRINGS];
@@ -1426,6 +1484,7 @@ static int cache_load(void) {
 #ifdef UI_CACHE
     static char cache_io[256 * 1024];
     setvbuf(f, cache_io, _IOFBF, sizeof(cache_io));
+    g_cache_bytes = 64 + sizeof(int);
 #endif
     char key[64];
     int n = 0, ok = fread(key, sizeof(key), 1, f) == 1 && fread(&n, sizeof(int), 1, f) == 1;
@@ -1439,14 +1498,16 @@ static int cache_load(void) {
         if (!ok) break;
         if (g_cvspr[i]) { g_cvspr[i]->x = xy[0]; g_cvspr[i]->y = xy[1]; }
         if (wh[0] == 0) continue;
-        ok = canvas_alloc(g_cvs[i], wh[0], wh[1]) && fread(g_cvs[i]->px, (size_t)wh[0] * wh[1] * 4, 1, f) == 1;
+        ok = canvas_alloc(g_cvs[i], wh[0], wh[1]) && cache_blob_read(f, g_cvs[i]->px, (size_t)wh[0] * wh[1] * 4);
     }
     for (int i = 0; ok && i < N_STRINGS + N_GSTR; i++) {
         int k = 0;
         ok = fread(&k, sizeof(int), 1, f) == 1 && k >= 0 && k < PLATE_W * PLATE_H;
+        g_cache_bytes += sizeof(int);
         if (!ok) break;
         StrPix *p = (StrPix *)malloc(sizeof(StrPix) * (size_t)(k ? k : 1));
         ok = p != NULL && (k == 0 || fread(p, sizeof(StrPix) * (size_t)k, 1, f) == 1);
+        g_cache_bytes += (uint32_t)(sizeof(StrPix) * (size_t)k);
         if (i < N_STRINGS) { g_spix[i] = p; g_spix_n[i] = k; } else { g_gpix[i - N_STRINGS] = p; g_gpix_n[i - N_STRINGS] = k; }
     }
     fclose(f);
@@ -1467,8 +1528,8 @@ int ui_init(void) {
     int cached = cache_load();
     uint64_t c1 = UI_NOW();
     if (cached) {
-        snprintf(g_prof, sizeof(g_prof), "from cache %s: read %d ms",
-                 cache_key(), UI_MS(c0, c1));
+        snprintf(g_prof, sizeof(g_prof), "from cache %s: read %d ms %u KiB",
+                 cache_key(), UI_MS(c0, c1), (unsigned)(g_cache_bytes / 1024));
     } else {
         if (!build_all()) return 0;
         cache_save();
