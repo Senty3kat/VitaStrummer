@@ -3,13 +3,13 @@
 Синтезатор-страммер для PS Vita в духе Omnichord. Версия 1.00 (кандидат): играбельный прототип с треугольной волной для отладки и интерфейсом по концептам.
 
 <p align="center">
-  <img src="docs/img/screen_C.png" width="720" alt="Vita Strummer: колесо аккордов и струнная панель">
+  <img src="docs/img/screen_C.png?v=2" width="720" alt="Vita Strummer: колесо аккордов и струнная панель">
   <br>
   <b>Основной экран: колесо аккордов слева, 25 струн справа</b>
 </p>
 
 <p align="center">
-  <img src="docs/img/screen_guitar_C_pos8.png" width="720" alt="Vita Strummer: режим гитары с аппликатурой аккорда">
+  <img src="docs/img/screen_guitar_C_pos8.png?v=2" width="720" alt="Vita Strummer: режим гитары с аппликатурой аккорда">
   <br>
   <b>Режим гитары: гриф, аппликатура и позиция аккорда</b>
 </p>
