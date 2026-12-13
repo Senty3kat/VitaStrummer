@@ -105,7 +105,6 @@ static float dream_reverb(float x) {
     return y;
 }
 
-void synth_strum_sound(int sound) { g_dream = (sound >= 0 && sound <= 2) ? sound : 0; }
 
 /* ---- звук 3 «Ancient»: по пресету Ableton Wavetable «Ancient Dream» (автору нравится) ----
  * Голос: две пилы (сдвиг +-6 центов, как unison) + саб-синус на октаву ниже. Шина: «голос» -

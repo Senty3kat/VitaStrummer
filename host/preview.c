@@ -27,7 +27,7 @@ static void set_state(int mode, int chord_on, int root, int minor, int mod, int 
     s.mode = mode; s.chord_on = chord_on; s.root = root; s.minor = minor; s.mod = mod; s.octave = octave;
     s.vol_strings = 70; s.vol_pad = 45;
     s.key_on = g_key_on; s.key_root = g_key_root; s.key_minor = g_key_minor; s.palm = g_palm; s.gpos = g_gpos; s.transpose = g_trn;
-    s.settings = g_set; s.midi_tx = g_set; s.wide = g_set; s.midi_state = g_set ? 4 : 0;
+    s.settings = g_set; s.midi_tx = g_set; s.midi_state = g_set ? 4 : 0;
     fill_quick(&s);
     g_mode = mode;
     stringmap_build(&g_m, chord_on, root, chord_type(minor, mod), STRING_BASE_NOTE + 12 * octave);

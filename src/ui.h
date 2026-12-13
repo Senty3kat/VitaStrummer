@@ -10,9 +10,6 @@
 #define APP_VERSION "dev"
 #endif
 
-/* звук струн: классика (треугольник), dreamy, ancient (по пресету «Ancient Dream») */
-#define N_SOUNDS 3
-
 enum { MODE_STRUM = 0, MODE_PAD = 1, MODE_GUITAR = 2, MODE_PADONLY = 3, N_MODES = 4 };
 static inline int mode_pad(int m) { return m == MODE_PAD || m == MODE_PADONLY; }
 
@@ -40,8 +37,6 @@ typedef struct {
     int settings;    /* открыта страница настроек */
     int midi_rx;     /* приём MIDI по USB (ноты с компьютера; пока только в хроматике) */
     int midi_tx;     /* передача MIDI по USB (ноты Strum на компьютер) */
-    int wide;        /* объёмный звук: правый канал +10 мс */
-    int sound;       /* звук струн: 0 - классика (треугольник), 1 - dreamy, 2 - ancient */
     int midi_state;  /* MIDI_* (midi.h) - для строки состояния */
 } AppState;
 

@@ -1601,24 +1601,15 @@ static void draw_settings(void) {
     text_at(SET_X + 34, SET_Y + 42, C_NAVY, 1.15f, "SETTINGS", 1);
     text_at(SET_X + 34 + text_w(1.15f, "SETTINGS") + 14, SET_Y + 42, C_NAVY_SOFT, 0.7f, "Vita Strummer " APP_VERSION, 0);
     text_c(SET_X + SET_W - 34, SET_Y + 32, is_held(HIT_SET, -1) ? C_ORANGE : C_NAVY, 1.3f, "x", 1);
-    static const char *SOUND_NAME[N_SOUNDS] = { "CLASSIC", "DREAMY", "ANCIENT" };
-    static const char *SOUND_HINT[N_SOUNDS] = { "strings: soft triangle - tap to change",
-                                                "kalimba / vibes / e-piano + tremolo, reverb - tap to change",
-                                                "two saws + sub, voice formant, delay - tap to change" };
-    static const char *TITLE[SET_ROWS] = { "MIDI IN  (USB)", "MIDI OUT  (USB)", "WIDE SOUND", "SOUND" };
+    static const char *TITLE[SET_ROWS] = { "MIDI IN  (USB)", "MIDI OUT  (USB)" };
     static const char *HINT[SET_ROWS] = { "notes from computer - chromatic strings (no chord)",
-                                          "strings & guitar - ch 1, pad - ch 2 (+ faders CC 7/73/74/1)",
-                                          "right channel 10 ms later - wider, more space", "" };
-    int val[SET_ROWS] = { g_st.midi_rx, g_st.midi_tx, g_st.wide, g_st.sound != 0 };
+                                          "strings & guitar - ch 1, pad - ch 2 (+ faders CC 7/73/74/1)" };
+    int val[SET_ROWS] = { g_st.midi_rx, g_st.midi_tx };
     for (int k = 0; k < SET_ROWS; k++) {
         float cy = SET_ROW_Y0 + k * SET_ROW_DY;
         draw_sprite(&g_chk[val[k] ? 1 : 0], SET_CHK_X, cy, is_held(HIT_SET, k));
-        const char *title = TITLE[k], *hint = HINT[k];
-        if (k == 3) hint = SOUND_HINT[g_st.sound % N_SOUNDS];
-        text_at(SET_CHK_X + 34, cy - 4, C_NAVY, 1.0f, title, 1);
-        if (k == 3)                                /* звук струн: название выбранного рядом */
-            text_at(SET_CHK_X + 34 + text_w(1.0f, title) + 14, cy - 4, C_OR_EDGE, 1.0f, SOUND_NAME[g_st.sound % N_SOUNDS], 1);
-        text_at(SET_CHK_X + 34, cy + 16, C_NAVY_SOFT, 0.62f, hint, 0);
+        text_at(SET_CHK_X + 34, cy - 4, C_NAVY, 1.0f, TITLE[k], 1);
+        text_at(SET_CHK_X + 34, cy + 16, C_NAVY_SOFT, 0.62f, HINT[k], 0);
     }
     /* состояние USB-MIDI */
     static const char *ST[] = { "MIDI off", "plugin not found: psvita_usb_audio_midi.skprx in ur0:tai",
