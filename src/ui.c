@@ -1375,7 +1375,7 @@ static void cv_list(void) {
 #ifdef UI_CACHE
 static const char *cache_key(void) {
     static char key[64];
-    snprintf(key, sizeof(key), "VSGFX2 %s %s %d %d", __DATE__, __TIME__, (int)sizeof(StrPix), MAX_CV);
+    snprintf(key, sizeof(key), "VSGFX3 %d %d", (int)sizeof(StrPix), MAX_CV);
     return key;
 }
 

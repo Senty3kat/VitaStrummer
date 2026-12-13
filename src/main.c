@@ -112,7 +112,7 @@ static int base_note(void) { return STRING_BASE_NOTE + 12 * st.octave; }
 #define SET_MAGIC 0x53545231u          /* "STR1" */
 typedef struct { uint32_t magic, size; int mode, octave, vol_strings, vol_pad, quick[QS_N], key_on, key_root, key_minor, gpos, transpose,
                  midi_rx, midi_tx, wide, kbd_in, synth_out,
-                 hold, fd1, fd2, fd3, midi_ch; } Settings;
+                 hold, fd1, fd2, fd3, midi_ch, chord_on, chord_root, chord_minor, chord_mod; } Settings;
 static int set_dirty = 0;
 static uint64_t set_dirty_t = 0;
 
@@ -148,7 +148,13 @@ static void settings_load(void) {
     }
     if (n >= offsetof(Settings, midi_ch) + sizeof(int) && s.midi_ch >= 0 && s.midi_ch < 16)
         st.midi_ch = s.midi_ch;
-    else if (n < offsetof(Settings, midi_ch) + sizeof(int)) {
+    if (n >= offsetof(Settings, chord_mod) + sizeof(int)) {
+        st.chord_on = s.chord_on ? 1 : 0;
+        if (s.chord_root >= 0 && s.chord_root < 12) st.root = s.chord_root;
+        st.minor = s.chord_minor ? 1 : 0;
+        if (s.chord_mod >= 0 && s.chord_mod < N_MODS) st.mod = s.chord_mod;
+    }
+    if (n < offsetof(Settings, midi_ch) + sizeof(int)) {
         /* старый файл: объединяем прежние пары в новые переключатели */
         if (n >= offsetof(Settings, wide) + sizeof(int)) {
             int usb = (s.midi_rx || s.midi_tx) ? 1 : 0;
@@ -173,6 +179,7 @@ static void settings_save(void) {
     s.key_on = st.key_on; s.key_root = st.key_root; s.key_minor = st.key_minor; s.gpos = st.gpos; s.transpose = st.transpose;
     s.midi_rx = st.midi_rx; s.midi_tx = st.midi_tx; s.wide = st.wide;
     s.kbd_in = st.kbd_in; s.synth_out = st.synth_out; s.midi_ch = st.midi_ch;
+    s.chord_on = st.chord_on; s.chord_root = st.root; s.chord_minor = st.minor; s.chord_mod = st.mod;
     s.hold = st.hold; s.fd1 = st.fd[1]; s.fd2 = st.fd[2]; s.fd3 = st.fd[3];
     FILE *f = fopen(SET_TMP, "wb");             /* сначала во временный файл - сбой не испортит старый */
     if (!f) return;
@@ -193,7 +200,7 @@ static void send_pad(void) {
     }
     /* MIDI: пэд - на канале 2, держится, пока звучит; сила - от громкости пэда */
     {
-        int vel = 1 + st.vol_pad * 126 / 100, mn = (st.midi_tx && st.vol_pad > 0) ? n : 0;
+        int vel = 1 + st.vol_pad * 126 / 100, mn = ((st.midi_tx || st.synth_out) && st.vol_pad > 0) ? n : 0;
         for (int i = 0; i < g_mpad_n; i++) {
             int keep = 0;
             for (int k = 0; k < mn; k++) if (notes[k] == g_mpad[i]) keep = 1;
@@ -259,7 +266,7 @@ static void on_strum(int zone, float frac, void *user) {
         if (gch.note[s] >= 0) {
             audio_guitar(s, gch.note[s], gch.fret[s], 0, vel, delay);
             /* MIDI: на струне одна нота - прежняя гаснет; звенит, пока не заглушили */
-            if (st.midi_tx) {
+            if (st.midi_tx || st.synth_out) {
                 if (g_gmidi[s] >= 0 && g_gmidi[s] != gch.note[s]) midi_off(MIDI_CH_STR, g_gmidi[s]);
                 midi_note(MIDI_CH_STR, gch.note[s], (int)(vel * 127.0f), st.palm ? 0.15f : (st.sus ? 4.0f : 1.6f));
                 g_gmidi[s] = gch.note[s];
@@ -272,7 +279,7 @@ static void on_strum(int zone, float frac, void *user) {
     audio_strum(note, delay);
     /* передача по USB: в Strum каждый удар - нота на компьютер (длина - как звучит у нас) */
     if (st.mode == MODE_PAD) { g_last_str_t = g_now; g_pad_restore = 1; }
-    if (st.midi_tx)                            /* Strum и струны в Pad */
+    if (st.midi_tx || st.synth_out)            /* Strum и струны в Pad */
         midi_note(MIDI_CH_STR, note, (int)(g_vel * 127.0f), st.palm ? 0.12f : (st.sus ? 2.5f : 0.9f));
 }
 
@@ -337,7 +344,7 @@ static void set_pad_volume(int iv) {
     int was0 = st.vol_pad == 0;
     st.vol_pad = iv;
     audio_volume(st.vol_strings, st.vol_pad);
-    if (st.midi_tx) midi_cc(MIDI_CH_PAD, 7, iv * 127 / 100);
+    if (st.midi_tx || st.synth_out) midi_cc(MIDI_CH_PAD, 7, iv * 127 / 100);
     if (was0 != (iv == 0)) send_pad();              /* на нуле ноты пэда по MIDI гаснут, с нуля - снова */
     ui_set_state(&st, &smap);
     settings_touch();
@@ -350,7 +357,7 @@ static void set_fader(int k, int v) {
     if (k < 0 || k > 3 || st.fd[k] == v) return;
     st.fd[k] = v;
     audio_pad_params(st.fd[1], st.fd[2], st.fd[3]);
-    if (st.midi_tx) midi_cc(MIDI_CH_PAD, FADER_CC[k], v * 127 / 100);
+    if (st.midi_tx || st.synth_out) midi_cc(MIDI_CH_PAD, FADER_CC[k], v * 127 / 100);
     ui_set_state(&st, &smap);
     settings_touch();
 }
@@ -365,6 +372,7 @@ static void quick_recall(int k) {
     quick_decode(st.quick[k], &st.root, &st.minor, &st.mod, &st.octave, &st.gpos);   /* и октава, и позиция на грифе */
     st.chord_on = 1;
     apply_state();
+    settings_touch();
 }
 
 static void quick_store(int k) {
@@ -397,6 +405,7 @@ static void key_toggle(void) {
 static int touch_down_ui(int kind, int idx, float x, float y) {
     switch (kind) {
     case HIT_ROOT:
+        settings_touch();
         if (momentary()) { st.chord_on = 1; st.root = idx; key_auto_quality(); break; }   /* без HOLD - пока держишь */
         if (st.chord_on && st.root == idx) st.chord_on = 0;
         else { st.chord_on = 1; st.root = idx; key_auto_quality(); }
@@ -437,8 +446,8 @@ static int touch_down_ui(int kind, int idx, float x, float y) {
         st.gpos = (idx > 0 && idx == gch.pos) ? 0 : idx;
         settings_touch();
         break;
-    case HIT_MOD:    st.mod = idx; break;
-    case HIT_QUAL:   st.minor = idx; break;
+    case HIT_MOD:    st.mod = idx; settings_touch(); break;
+    case HIT_QUAL:   st.minor = idx; settings_touch(); break;
     case HIT_MODE:                              /* повторное касание Pad - Pad / Pad only */
         if (idx == MODE_PAD && mode_pad(st.mode)) idx = st.mode == MODE_PAD ? MODE_PADONLY : MODE_PAD;
         set_mode(idx);
@@ -664,7 +673,7 @@ int main(void) {
         /* ---- MIDI по USB ---- */
         if (g_pad_restore && g_now - g_last_str_t > PAD_RESTORE_S) {
             g_pad_restore = 0;
-            if (st.mode == MODE_PAD && st.midi_tx && st.vol_pad > 0)
+            if (st.mode == MODE_PAD && (st.midi_tx || st.synth_out) && st.vol_pad > 0)
                 for (int i = 0; i < g_mpad_n; i++) midi_note(MIDI_CH_PAD, g_mpad[i], 1 + st.vol_pad * 126 / 100, MIDI_HOLD);
         }
         midi_in_frame();
@@ -685,6 +694,7 @@ int main(void) {
         ui_draw(dt, &dbg);
     }
 
+    if (set_dirty) settings_save();
     midi_shutdown();
     audio_stop();
     vita2d_fini();
