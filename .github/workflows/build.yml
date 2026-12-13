@@ -15,12 +15,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: Host tests
         run: make -C host test
+      - name: Подписанные превью
+        run: |
+          python3 -m pip install --user pillow
+          python3 host/preview.py
       - uses: actions/upload-artifact@v4
         with:
           name: host-preview
           path: |
             host/out/*.ppm
+            host/out/*.txt
             host/out/*.wav
+            host/out/*.png
 
   build:
     runs-on: ubuntu-latest
