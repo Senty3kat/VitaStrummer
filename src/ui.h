@@ -40,8 +40,6 @@ typedef struct {
     int wide;        /* объёмный звук: правый канал +10 мс */
     int kbd_in;      /* MIDI-клавиатура -> Vita (USB-хост) */
     int synth_out;   /* Vita -> synth (MIDI-хост) */
-    int kbd_in;      /* MIDI-клавиатура -> Vita (USB-хост) */
-    int synth_out;   /* Vita -> synth (MIDI-хост) */
     int midi_state;  /* MIDI_* (midi.h) - для строки состояния */
 } AppState;
 
