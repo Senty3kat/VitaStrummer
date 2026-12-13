@@ -111,7 +111,7 @@ static int base_note(void) { return STRING_BASE_NOTE + 12 * st.octave; }
 /* ---------- настройки: режим, октава, громкость, быстрые аккорды ---------- */
 #define SET_MAGIC 0x53545231u          /* "STR1" */
 typedef struct { uint32_t magic, size; int mode, octave, vol_strings, vol_pad, quick[QS_N], key_on, key_root, key_minor, gpos, transpose,
-                 midi_rx, midi_tx, reserved1, reserved2,
+                 midi_rx, midi_tx, wide, reserved2,
                  hold, fd1, fd2, fd3; } Settings;
 static int set_dirty = 0;
 static uint64_t set_dirty_t = 0;
@@ -137,9 +137,10 @@ static void settings_load(void) {
     if (n >= offsetof(Settings, gpos) + sizeof(int) && s.gpos >= 0 && s.gpos <= GT_POS_MAX) st.gpos = s.gpos;
     if (n >= offsetof(Settings, transpose) + sizeof(int) && s.transpose >= TRANSPOSE_MIN && s.transpose <= TRANSPOSE_MAX)
         st.transpose = s.transpose;
-    if (n >= offsetof(Settings, reserved1) + sizeof(int)) {
+    if (n >= offsetof(Settings, wide) + sizeof(int)) {
         st.midi_rx = s.midi_rx ? 1 : 0;
         st.midi_tx = s.midi_tx ? 1 : 0;
+        st.wide = s.wide ? 1 : 0;
     }
     if (n >= offsetof(Settings, fd3) + sizeof(int)) {
         st.hold = s.hold ? 1 : 0;
@@ -155,7 +156,7 @@ static void settings_save(void) {
     s.mode = st.mode; s.octave = st.octave; s.vol_strings = st.vol_strings; s.vol_pad = st.vol_pad;
     for (int k = 0; k < QS_N; k++) s.quick[k] = st.quick[k];
     s.key_on = st.key_on; s.key_root = st.key_root; s.key_minor = st.key_minor; s.gpos = st.gpos; s.transpose = st.transpose;
-    s.midi_rx = st.midi_rx; s.midi_tx = st.midi_tx; s.reserved1 = 0; s.reserved2 = 0;
+    s.midi_rx = st.midi_rx; s.midi_tx = st.midi_tx; s.wide = st.wide; s.reserved2 = 0;
     s.hold = st.hold; s.fd1 = st.fd[1]; s.fd2 = st.fd[2]; s.fd3 = st.fd[3];
     FILE *f = fopen(SET_TMP, "wb");             /* сначала во временный файл - сбой не испортит старый */
     if (!f) return;
@@ -390,6 +391,7 @@ static int touch_down_ui(int kind, int idx, float x, float y) {
         if (idx == -1) st.settings = 0;
         else if (idx == 0) st.midi_rx = !st.midi_rx;
         else if (idx == 1) st.midi_tx = !st.midi_tx;
+        else if (idx == 2) { st.wide = !st.wide; audio_wide(st.wide); }
         if (idx == 0 || idx == 1) {
             midi_set(st.midi_rx, st.midi_tx);
             st.midi_state = midi_state();
@@ -454,6 +456,7 @@ int main(void) {
     int ar = audio_start();
     dbg_log("audio_start=%d grain=%d", ar, AUDIO_GRAIN);
     audio_volume(st.vol_strings, st.vol_pad);
+    audio_wide(st.wide);
     audio_pad_params(st.fd[1], st.fd[2], st.fd[3]);
     if (st.midi_rx || st.midi_tx) midi_set(st.midi_rx, st.midi_tx);   /* как было при выходе */
     apply_state();

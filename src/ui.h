@@ -37,6 +37,7 @@ typedef struct {
     int settings;    /* открыта страница настроек */
     int midi_rx;     /* приём MIDI по USB (ноты с компьютера; пока только в хроматике) */
     int midi_tx;     /* передача MIDI по USB (ноты Strum на компьютер) */
+    int wide;        /* объёмный звук: правый канал +10 мс */
     int midi_state;  /* MIDI_* (midi.h) - для строки состояния */
 } AppState;
 

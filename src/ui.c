@@ -1601,10 +1601,11 @@ static void draw_settings(void) {
     text_at(SET_X + 34, SET_Y + 42, C_NAVY, 1.15f, "SETTINGS", 1);
     text_at(SET_X + 34 + text_w(1.15f, "SETTINGS") + 14, SET_Y + 42, C_NAVY_SOFT, 0.7f, "Vita Strummer " APP_VERSION, 0);
     text_c(SET_X + SET_W - 34, SET_Y + 32, is_held(HIT_SET, -1) ? C_ORANGE : C_NAVY, 1.3f, "x", 1);
-    static const char *TITLE[SET_ROWS] = { "MIDI IN  (USB)", "MIDI OUT  (USB)" };
+    static const char *TITLE[SET_ROWS] = { "MIDI IN  (USB)", "MIDI OUT  (USB)", "WIDE SOUND" };
     static const char *HINT[SET_ROWS] = { "notes from computer - chromatic strings (no chord)",
-                                          "strings & guitar - ch 1, pad - ch 2 (+ faders CC 7/73/74/1)" };
-    int val[SET_ROWS] = { g_st.midi_rx, g_st.midi_tx };
+                                          "strings & guitar - ch 1, pad - ch 2 (+ faders CC 7/73/74/1)",
+                                          "right channel 10 ms later - wider, more space" };
+    int val[SET_ROWS] = { g_st.midi_rx, g_st.midi_tx, g_st.wide };
     for (int k = 0; k < SET_ROWS; k++) {
         float cy = SET_ROW_Y0 + k * SET_ROW_DY;
         draw_sprite(&g_chk[val[k] ? 1 : 0], SET_CHK_X, cy, is_held(HIT_SET, k));
@@ -1619,6 +1620,7 @@ static void draw_settings(void) {
     if (ms < 0 || ms > 4) ms = 0;
     uint32_t sc = ms == 4 ? RGBA8(60, 140, 80, 255) : (ms == 3 || ms == 0 ? C_NAVY_SOFT : C_OR_EDGE);
     text_at(SET_X + 34, SET_Y + SET_H - 22, sc, 0.66f, ST[ms], 1);
+    text_at(SET_X + SET_W - 34 - text_w(0.62f, "by Senty3kat"), SET_Y + SET_H - 22, C_NAVY_SOFT, 0.62f, "by Senty3kat", 0);
 }
 
 void ui_draw(float dt, const UiDebug *dbg) {

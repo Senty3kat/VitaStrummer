@@ -56,7 +56,7 @@
 #define SET_H 418
 #define SET_ROW_Y0 142        /* центр первой строки */
 #define SET_ROW_DY 70
-#define SET_ROWS 2
+#define SET_ROWS 3
 #define SET_CHK_X 262         /* центр галочки */
 #define SET_CHK 34            /* размер галочки */
 
