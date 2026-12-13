@@ -33,16 +33,17 @@ add_executable(${PROJECT_NAME}
 
 # MIDI по USB: клиент плагина psvita-usb-audio-midi (third_party, из VitaMIDI) собирается в CI отдельно
 # в build-usb (см. workflow). Есть он - MIDI включён и клиент кладётся в VPK; нет - заглушки в midi.c.
+set(HOST_MIDI_DIR ${CMAKE_SOURCE_DIR}/third_party/vitamidi)
 set(USBMIDI_DIR ${CMAKE_SOURCE_DIR}/third_party/psvita-usb-audio-midi)
 set(USBMIDI_BUILD ${CMAKE_SOURCE_DIR}/build-usb CACHE PATH "сборка psvita-usb-audio-midi")
 set(VS_MIDI_FILES "")
 if(EXISTS ${USBMIDI_BUILD}/psvita_usb_audio_midi_client.suprx)
   message(STATUS "MIDI по USB: включён")
   target_sources(${PROJECT_NAME} PRIVATE ${USBMIDI_DIR}/src/client/loader.c)
-  target_include_directories(${PROJECT_NAME} PRIVATE ${USBMIDI_DIR}/include)
+  target_include_directories(${PROJECT_NAME} PRIVATE ${USBMIDI_DIR}/include ${HOST_MIDI_DIR}/include)
   target_compile_definitions(${PROJECT_NAME} PRIVATE VS_MIDI=1)
-  target_link_directories(${PROJECT_NAME} PRIVATE ${USBMIDI_BUILD})
-  target_link_libraries(${PROJECT_NAME} psvita_usb_audio_midi_client_stub_weak SceKernelModulemgr_stub)
+  target_link_directories(${PROJECT_NAME} PRIVATE ${USBMIDI_BUILD} ${HOST_MIDI_DIR})
+  target_link_libraries(${PROJECT_NAME} VitaMidi_stub_weak psvita_usb_audio_midi_client_stub_weak SceKernelModulemgr_stub)
   set(VS_MIDI_FILES FILE ${USBMIDI_BUILD}/psvita_usb_audio_midi_client.suprx psvita_usb_audio_midi_client.suprx)
 else()
   message(STATUS "MIDI по USB: build-usb не найден - без MIDI")

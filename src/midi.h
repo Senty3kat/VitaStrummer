@@ -7,6 +7,8 @@
 enum { MIDI_OFF = 0, MIDI_NO_PLUGIN, MIDI_ERROR, MIDI_WAIT_CABLE, MIDI_CONNECTED };
 
 /* включить/выключить приём и передачу; USB захватывается, пока включено хоть что-то */
+void midi_host_set(int rx, int tx);   /* USB-хост: клавиатура в / синт out */
+void midi_host_set(int rx, int tx);   /* USB-хост: клавиатура в / синт out */
 void midi_set(int rx, int tx);
 int  midi_state(void);                   /* MIDI_* для страницы настроек */
 int  midi_error(void);                   /* последний код ошибки (для отладки) */
