@@ -1447,7 +1447,7 @@ int ui_init(void) {
     stringmap_build(&g_map, 0, 0, 0, STRING_BASE_NOTE);
     cv_list();
 #ifdef UI_CACHE
-    if (cache_load()) snprintf(g_prof, sizeof(g_prof), "from cache");
+    if (cache_load()) snprintf(g_prof, sizeof(g_prof), "from cache %s", cache_key());
     else {
         if (!build_all()) return 0;
         cache_save();

@@ -60,7 +60,7 @@ static void all_off(void) { midi_all_off(MIDI_CH_STR); midi_all_off(MIDI_CH_PAD)
 void midi_off(int ch, int note) {
     if (note < 0 || note > 127 || g_off_t[ch][note] <= 0.0f) return;
     g_off_t[ch][note] = 0.0f;
-    if (g_acquired) put3(0x80 | g_ch, note, 0);
+    if (g_acquired || (g_host_out && g_host_started)) put3(0x80 | g_ch, note, 0);
 }
 
 void midi_set_channel(int ch) { g_ch = ch & 15; }
