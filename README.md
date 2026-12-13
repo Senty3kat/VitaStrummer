@@ -52,7 +52,7 @@
 ### Настройки
 
 <p align="center">
-  <img src="docs/img/screen_settings_v3.png" width="720" alt="Vita Strummer: меню настроек">
+  <img src="docs/img/screen_settings_v4.png" width="720" alt="Vita Strummer: меню настроек">
   <br>
   <b>Меню настроек открывается касанием логотипа STRUMMER</b>
 </p>
@@ -150,7 +150,7 @@ The rear touchpad also plays: the right half mutes the strings, the left half ad
 ### Settings
 
 <p align="center">
-  <img src="docs/img/screen_settings_v3.png" width="720" alt="Vita Strummer: settings menu">
+  <img src="docs/img/screen_settings_v4.png" width="720" alt="Vita Strummer: settings menu">
   <br>
   <b>Tap the STRUMMER logo to open settings</b>
 </p>
