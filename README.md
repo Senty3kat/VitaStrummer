@@ -48,7 +48,7 @@
 ## Настройки
 
 <p align="center">
-  <img src="docs/img/screen_settings_labeled.png" width="720" alt="Vita Strummer: меню настроек">
+  <img src="docs/img/screen_settings_v2.png" width="720" alt="Vita Strummer: меню настроек">
   <br>
   <b>Меню настроек открывается касанием логотипа STRUMMER</b>
 </p>
