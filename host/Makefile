@@ -21,7 +21,7 @@ check:
 	$(CC) $(CFLAGS) -Werror -fsyntax-only $(SRC)/main.c
 	$(CC) $(CFLAGS) -Werror -fsyntax-only $(SRC)/audio.c
 	$(CC) $(CFLAGS) -Werror -fsyntax-only $(SRC)/ui.c $(SRC)/canvas.c $(SRC)/synth.c $(SRC)/theory.c $(SRC)/strum.c $(SRC)/midi.c
-	$(CC) $(CFLAGS) -Werror -fsyntax-only -DVS_MIDI -I../third_party/psvita-usb-audio-midi/include $(SRC)/midi.c
+	$(CC) $(CFLAGS) -Werror -fsyntax-only -DVS_MIDI -I../third_party/psvita-usb-audio-midi/include -I../third_party/vitamidi/include $(SRC)/midi.c
 
 test: check tests preview
 	./tests
