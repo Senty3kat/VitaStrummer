@@ -1622,7 +1622,13 @@ static void draw_settings(void) {
     int ms = g_st.midi_state;
     if (ms < 0 || ms > 4) ms = 0;
     uint32_t sc = ms == 4 ? RGBA8(60, 140, 80, 255) : (ms == 3 || ms == 0 ? C_NAVY_SOFT : C_OR_EDGE);
-    text_at(SET_X + 34, SET_Y + SET_H - 22, sc, 0.66f, ST[ms], 1);
+    /* строка состояния под заголовком, чтобы не залезать на последнюю строку */
+    if (g_st.kbd_in || g_st.synth_out) {
+        text_at(SET_X + 34, SET_Y + 16, C_OR_EDGE, 0.66f,
+                "USB host: external 5V on VBUS", 1);
+    } else {
+        text_at(SET_X + 34, SET_Y + 16, sc, 0.66f, ST[ms], 1);
+    }
     text_at(SET_X + SET_W - 34 - text_w(0.62f, "by Senty3kat"), SET_Y + SET_H - 22, C_NAVY_SOFT, 0.62f, "by Senty3kat", 0);
 }
 
