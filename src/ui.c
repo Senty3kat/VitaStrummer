@@ -17,6 +17,14 @@
 #include <string.h>
 #include <vita2d.h>
 #include <time.h>
+#ifdef __vita__
+#include <psp2/kernel/processmgr.h>
+#define UI_NOW() sceKernelGetProcessTimeWide()
+#define UI_MS(a, b) ((int)(((b) - (a)) / 1000))
+#else
+#define UI_NOW() ((uint64_t)clock())
+#define UI_MS(a, b) ((int)(((b) - (a)) * 1000 / CLOCKS_PER_SEC))
+#endif
 
 /* ---------- палитра (снята с концепта Sonara) ---------- */
 #define C_RIM        RGBA8(60, 86, 110, 255)
@@ -1382,6 +1390,10 @@ static const char *cache_key(void) {
 static void cache_save(void) {
     FILE *f = fopen(CACHE_PATH ".tmp", "wb");
     if (!f) return;
+#ifdef UI_CACHE
+    static char cache_io[256 * 1024];
+    setvbuf(f, cache_io, _IOFBF, sizeof(cache_io));
+#endif
     char key[64] = { 0 };
     strncpy(key, cache_key(), sizeof(key) - 1);
     int ok = fwrite(key, sizeof(key), 1, f) == 1 && fwrite(&g_ncv, sizeof(int), 1, f) == 1;
@@ -1411,6 +1423,10 @@ static void cache_free(void) {
 static int cache_load(void) {
     FILE *f = fopen(CACHE_PATH, "rb");
     if (!f) return 0;
+#ifdef UI_CACHE
+    static char cache_io[256 * 1024];
+    setvbuf(f, cache_io, _IOFBF, sizeof(cache_io));
+#endif
     char key[64];
     int n = 0, ok = fread(key, sizeof(key), 1, f) == 1 && fread(&n, sizeof(int), 1, f) == 1;
     key[63] = 0;
@@ -1447,16 +1463,28 @@ int ui_init(void) {
     stringmap_build(&g_map, 0, 0, 0, STRING_BASE_NOTE);
     cv_list();
 #ifdef UI_CACHE
-    if (cache_load()) snprintf(g_prof, sizeof(g_prof), "from cache %s", cache_key());
-    else {
+    uint64_t c0 = UI_NOW();
+    int cached = cache_load();
+    uint64_t c1 = UI_NOW();
+    if (cached) {
+        snprintf(g_prof, sizeof(g_prof), "from cache %s: read %d ms",
+                 cache_key(), UI_MS(c0, c1));
+    } else {
         if (!build_all()) return 0;
         cache_save();
     }
 #else
     if (!build_all()) return 0;
 #endif
+    uint64_t x0 = UI_NOW();
     g_pgf = vita2d_load_default_pgf();
+    uint64_t x1 = UI_NOW();
     create_textures();
+    uint64_t x2 = UI_NOW();
+    char prof[256];
+    snprintf(prof, sizeof(prof), "%s | pgf %d ms tex %d ms", g_prof,
+             UI_MS(x0, x1), UI_MS(x1, x2));
+    snprintf(g_prof, sizeof(g_prof), "%s", prof);
     return g_tex_bg != NULL && g_pgf != NULL;
 }
 
