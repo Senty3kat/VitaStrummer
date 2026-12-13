@@ -18,7 +18,7 @@ jobs:
       - name: Подписанные превью
         run: |
           python3 -m pip install --user pillow
-          python3 host/preview.py
+          cd host && python3 preview.py
       - uses: actions/upload-artifact@v4
         with:
           name: host-preview
