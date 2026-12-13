@@ -7,7 +7,7 @@
 /* MODE_PADONLY - пэд без струн: струнная панель - большая кнопка вкл/выкл пэда */
 /* версия приложения (CMake передаёт из VITA_VERSION) - видна в настройках */
 #ifndef APP_VERSION
-#define APP_VERSION "dev"
+#define APP_VERSION "v1.00"
 #endif
 
 enum { MODE_STRUM = 0, MODE_PAD = 1, MODE_GUITAR = 2, MODE_PADONLY = 3, N_MODES = 4 };

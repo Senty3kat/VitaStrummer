@@ -1600,6 +1600,8 @@ static void draw_settings(void) {
     draw_sprite(&g_set_panel, 0, 0, 0);
     text_at(SET_X + 34, SET_Y + 42, C_NAVY, 1.15f, "SETTINGS", 1);
     text_at(SET_X + 34 + text_w(1.15f, "SETTINGS") + 14, SET_Y + 42, C_NAVY_SOFT, 0.7f, "Vita Strummer " APP_VERSION, 0);
+    text_at(SET_X + 34 + text_w(1.15f, "SETTINGS") + 14 + text_w(0.7f, "Vita Strummer " APP_VERSION) + 10,
+            SET_Y + 42, C_OR_EDGE, 0.7f, "by Senty3kat", 1);
     text_c(SET_X + SET_W - 34, SET_Y + 32, is_held(HIT_SET, -1) ? C_ORANGE : C_NAVY, 1.3f, "x", 1);
     static const char *TITLE[SET_ROWS] = { "MIDI IN  (USB)", "MIDI OUT  (USB)", "WIDE SOUND",
                                           "KEYBOARD IN", "SYNTH OUT" };
@@ -1629,7 +1631,6 @@ static void draw_settings(void) {
     } else {
         text_at(SET_X + 34, SET_Y + 16, sc, 0.66f, ST[ms], 1);
     }
-    text_at(SET_X + SET_W - 34 - text_w(0.62f, "by Senty3kat"), SET_Y + SET_H - 22, C_NAVY_SOFT, 0.62f, "by Senty3kat", 0);
 }
 
 void ui_draw(float dt, const UiDebug *dbg) {
