@@ -2,3 +2,5 @@ build/
 host/out/
 host/tests
 host/preview
+CLAUDE.md
+*.bak-*
