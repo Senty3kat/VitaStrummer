@@ -1603,17 +1603,21 @@ static void draw_settings(void) {
     text_at(SET_X + 34 + text_w(1.15f, "SETTINGS") + 14 + text_w(0.7f, "Vita Strummer " APP_VERSION) + 10,
             SET_Y + 42, C_OR_EDGE, 0.7f, "by Senty3kat", 1);
     text_c(SET_X + SET_W - 34, SET_Y + 32, is_held(HIT_SET, -1) ? C_ORANGE : C_NAVY, 1.3f, "x", 1);
-    static const char *TITLE[SET_ROWS] = { "MIDI IN  (USB)", "MIDI OUT  (USB)", "WIDE SOUND",
-                                          "KEYBOARD IN", "SYNTH OUT" };
-    static const char *HINT[SET_ROWS] = { "notes from computer - chromatic strings (no chord)",
-                                          "strings & guitar - ch 1, pad - ch 2 (+ faders CC 7/73/74/1)",
+    static const char *TITLE[SET_ROWS] = { "USB MIDI", "HOST MIDI", "WIDE SOUND", "MIDI CHANNEL" };
+    static const char *HINT[SET_ROWS] = { "in and out together - Vita as USB device for computer",
+                                          "in and out together - keyboard to Vita, notes to synth (5V on VBUS)",
                                           "right channel 10 ms later - wider, more space",
-                                          "MIDI keyboard -> Vita (USB host, 5V on VBUS)",
-                                          "notes from Vita -> synth (USB host, 5V on VBUS)" };
-    int val[SET_ROWS] = { g_st.midi_rx, g_st.midi_tx, g_st.wide, g_st.kbd_in, g_st.synth_out };
+                                          "tap to change 1..16 - same channel for receiving and sending" };
+    int val[3] = { g_st.midi_rx && g_st.midi_tx, g_st.kbd_in && g_st.synth_out, g_st.wide };
     for (int k = 0; k < SET_ROWS; k++) {
         float cy = SET_ROW_Y0 + k * SET_ROW_DY;
-        draw_sprite(&g_chk[val[k] ? 1 : 0], SET_CHK_X, cy, is_held(HIT_SET, k));
+        if (k == 3) {
+            char cs[4];
+            snprintf(cs, sizeof(cs), "%d", g_st.midi_ch + 1);
+            text_c(SET_CHK_X, cy, is_held(HIT_SET, k) ? C_ORANGE : C_NAVY, 1.1f, cs, 1);
+        } else {
+            draw_sprite(&g_chk[val[k] ? 1 : 0], SET_CHK_X, cy, is_held(HIT_SET, k));
+        }
         text_at(SET_CHK_X + 34, cy - 4, C_NAVY, 1.0f, TITLE[k], 1);
         text_at(SET_CHK_X + 34, cy + 16, C_NAVY_SOFT, 0.62f, HINT[k], 0);
     }

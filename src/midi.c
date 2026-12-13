@@ -11,7 +11,7 @@
 #define MAX_EV PSVITA_USB_MIDI_MAX_EVENTS
 
 static int g_loaded = 0, g_load_res = 0;  /* клиент загружен (1) / не вышло (-1) */
-static int g_acquired = 0, g_rx = 0, g_tx = 0, g_err = 0;
+static int g_acquired = 0, g_rx = 0, g_tx = 0, g_err = 0, g_ch = 0;
 static int g_host_in, g_host_out, g_host_ok, g_host_started;
 static float g_off_t[2][128];             /* сколько ещё звучит нота, переданная наружу (по каналам) */
 static VitaMidiEvent g_out[MAX_EV];
@@ -49,8 +49,9 @@ static void flush(void) {
 }
 
 void midi_all_off(int ch) {
+    (void)ch;
     for (int n = 0; n < 128; n++)
-        if (g_off_t[ch][n] > 0.0f) { put3(0x80 | ch, n, 0); g_off_t[ch][n] = 0.0f; }
+        if (g_off_t[ch][n] > 0.0f) { put3(0x80 | g_ch, n, 0); g_off_t[ch][n] = 0.0f; }
     flush();
 }
 
@@ -59,8 +60,10 @@ static void all_off(void) { midi_all_off(MIDI_CH_STR); midi_all_off(MIDI_CH_PAD)
 void midi_off(int ch, int note) {
     if (note < 0 || note > 127 || g_off_t[ch][note] <= 0.0f) return;
     g_off_t[ch][note] = 0.0f;
-    if (g_acquired) put3(0x80 | ch, note, 0);
+    if (g_acquired) put3(0x80 | g_ch, note, 0);
 }
+
+void midi_set_channel(int ch) { g_ch = ch & 15; }
 
 void midi_host_set(int rx, int tx) {
     g_host_in = rx; g_host_out = tx;
@@ -122,14 +125,15 @@ void midi_note(int ch, int note, int vel, float dur) {
     if (note < 0 || note > 127) return;
     if (vel < 1) vel = 1;
     if (vel > 127) vel = 127;
-    if (g_off_t[ch][note] > 0.0f) put3(0x80 | ch, note, 0);    /* та же нота ещё звучит - сначала off */
-    put3(0x90 | ch, note, vel);
+    if (g_off_t[ch][note] > 0.0f) put3(0x80 | g_ch, note, 0);    /* та же нота ещё звучит - сначала off */
+    put3(0x90 | g_ch, note, vel);
     g_off_t[ch][note] = dur > 0.02f ? dur : 0.02f;
 }
 
 void midi_cc(int ch, int cc, int val) {
+    (void)ch;
     if (!(g_host_out && g_host_started) && (!g_tx || !g_acquired)) return;
-    put3(0xB0 | ch, cc, val < 0 ? 0 : (val > 127 ? 127 : val));
+    put3(0xB0 | g_ch, cc, val < 0 ? 0 : (val > 127 ? 127 : val));
 }
 
 void midi_frame(float dt) {
@@ -138,7 +142,7 @@ void midi_frame(float dt) {
         for (int n = 0; n < 128; n++)
             if (g_off_t[c][n] > 0.0f && g_off_t[c][n] < MIDI_HOLD * 0.5f && (g_off_t[c][n] -= dt) <= 0.0f) {
                 g_off_t[c][n] = 0.0f;
-                put3(0x80 | c, n, 0);
+                put3(0x80 | g_ch, n, 0);
             }
     flush();
 }
@@ -150,7 +154,7 @@ int midi_read(int *notes, int *vels, int max) {
         int n = vitamidiRead(ev, 32, 0);
         for (int i = 0; i < n && k < max; i++) {
             uint8_t st = ev[i].data[0] & 0xf0;
-            if (ev[i].size == 3 && st == 0x90 && ev[i].data[2]) {
+            if (ev[i].size == 3 && st == 0x90 && ev[i].data[2] && ((ev[i].data[0] & 0x0f) == g_ch)) {
                 notes[k] = ev[i].data[1]; vels[k] = ev[i].data[2]; k++;
             }
         }
@@ -161,7 +165,7 @@ int midi_read(int *notes, int *vels, int max) {
     int n = psvitaUsbMidiRead(ev, 32);
     for (int i = 0; i < n && k < max; i++) {
         uint8_t st = ev[i].data[0] & 0xf0;
-        if (ev[i].size == 3 && st == 0x90 && ev[i].data[2]) { notes[k] = ev[i].data[1]; vels[k] = ev[i].data[2]; k++; }
+        if (ev[i].size == 3 && st == 0x90 && ev[i].data[2] && ((ev[i].data[0] & 0x0f) == g_ch)) { notes[k] = ev[i].data[1]; vels[k] = ev[i].data[2]; k++; }
     }
     return k;
 }
@@ -173,7 +177,8 @@ void midi_shutdown(void) {
 
 #else  /* без клиента плагина - MIDI нет */
 
-static int g_rx = 0, g_tx = 0;
+static int g_rx = 0, g_tx = 0, g_ch = 0;
+void midi_set_channel(int ch) { g_ch = ch & 15; }
 void midi_host_set(int rx, int tx) { (void)rx; (void)tx; }
 void midi_set(int rx, int tx) { g_rx = rx; g_tx = tx; }
 int  midi_state(void) { return (g_rx || g_tx) ? MIDI_NO_PLUGIN : MIDI_OFF; }

@@ -40,6 +40,7 @@ typedef struct {
     int wide;        /* объёмный звук: правый канал +10 мс */
     int kbd_in;      /* MIDI-клавиатура -> Vita (USB-хост) */
     int synth_out;   /* Vita -> synth (MIDI-хост) */
+    int midi_ch;     /* выбранный MIDI-канал 0..15 для входа и выхода */
     int midi_state;  /* MIDI_* (midi.h) - для строки состояния */
 } AppState;
 
@@ -51,7 +52,7 @@ typedef struct {
 
 enum { HIT_NONE = 0, HIT_ROOT, HIT_MOD, HIT_QUAL, HIT_PLATE, HIT_MODE, HIT_OCT, HIT_VOL, HIT_QUICK, HIT_KEY, HIT_GPOS, HIT_TRN, HIT_LOGO, HIT_SET, HIT_FADER, HIT_HOLD };
 /* HIT_FADER (Pad only): index - номер фейдера 0..3 (громкость, атака, срез, модуляция); значение - ui_fader_value(y) */
-/* HIT_SET: 0 - MIDI IN, 1 - MIDI OUT, 2 - WIDE, 3 - KEYBOARD IN, 4 - SYNTH OUT, -1 - закрыть */
+/* HIT_SET: 0 - USB MIDI, 1 - HOST MIDI, 2 - WIDE, 3 - MIDI канал 1..16, -1 - закрыть */
 
 #define TRANSPOSE_MIN (-6)
 #define TRANSPOSE_MAX 6
