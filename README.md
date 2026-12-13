@@ -57,7 +57,7 @@
   <b>Меню настроек открывается касанием логотипа STRUMMER</b>
 </p>
 
-В настройках три галочки: **MIDI IN**, **MIDI OUT** и **WIDE SOUND**. Последняя добавляет правому каналу задержку 10 мс — звук кажется шире. Закрыть меню можно крестиком, касанием вне панели или кнопкой **Круг**. Внизу панели стоит подпись `by Senty3kat`.
+В настройках пять галочек: **MIDI IN**, **MIDI OUT**, **WIDE SOUND**, **KEYBOARD IN** и **SYNTH OUT**. Первые две относятся к связи с компьютером, `WIDE SOUND` добавляет правому каналу задержку 10 мс. `KEYBOARD IN` включает приём нот с MIDI-клавиатуры, `SYNTH OUT` — отправку нот Vita на синтезатор. Оба хоста-пункта используют `vitamidi.skprx` и не работают вместе с MIDI IN/OUT. Для хоста нужен кабель с внешним питанием 5 В на VBUS. Закрыть меню можно крестиком, касанием вне панели или кнопкой **Круг**. Внизу панели стоит подпись `by Senty3kat`.
 
 Режим, октава, транспозиция, громкость, тональность, быстрые аккорды и положение руки на грифе сохраняются в `ux0:data/Strummer/settings.bin`.
 
@@ -67,7 +67,7 @@ Vita Strummer может работать как USB-MIDI устройство. 
 
 Готовый файл можно скачать здесь: [psvita_usb_audio_midi.skprx](https://github.com/Senty3kat/VitaMIDI/raw/main/dist/psvita_usb_audio_midi.skprx). Он нужен для связи Vita с компьютером или DAW.
 
-Есть и другой плагин — [vitamidi.skprx](https://github.com/Senty3kat/VitaMIDI/raw/main/dist/vitamidi.skprx). Он включает на Vita режим USB-хоста для MIDI-клавиатуры. Это отдельный режим: пока он включён, Vita не видна компьютеру, а кабель должен получать внешнее питание 5 В. Vita Strummer сейчас работает только с клиентским плагином, поэтому клавиатуру сначала проверьте через [VitaMIDI Test-v0.1.vpk](https://github.com/Senty3kat/VitaMIDI/raw/main/dist/VitaMIDI-Test-v0.1.vpk). Подробности — в README проекта [VitaMIDI](https://github.com/Senty3kat/VitaMIDI).
+Есть и другой плагин — [vitamidi.skprx](https://github.com/Senty3kat/VitaMIDI/raw/main/dist/vitamidi.skprx). Он включает на Vita режим USB-хоста для MIDI-клавиатуры. Это отдельный режим: пока он включён, Vita не видна компьютеру, а кабель должен получать внешнее питание 5 В. Теперь Vita Strummer умеет и хост; для проверки клавиатуры используйте [VitaMIDI Test-v0.1.vpk](https://github.com/Senty3kat/VitaMIDI/raw/main/dist/VitaMIDI-Combo-v0.3.vpk). Подробности — в README проекта [VitaMIDI](https://github.com/Senty3kat/VitaMIDI).
 
 Перед подключением выключите USB-режим в VitaShell и отключите другие USB-плагины. Включите **MIDI IN** или **MIDI OUT** в настройках Vita Strummer и подключите кабель. В DAW устройство будет называться **PS Vita USB**.
 
@@ -165,7 +165,7 @@ Vita Strummer can work as a USB-MIDI device. You need the `psvita_usb_audio_midi
 
 You can download the ready file here: [psvita_usb_audio_midi.skprx](https://github.com/Senty3kat/VitaMIDI/raw/main/dist/psvita_usb_audio_midi.skprx). It is used to connect the Vita to a computer or DAW.
 
-There is also [vitamidi.skprx](https://github.com/Senty3kat/VitaMIDI/raw/main/dist/vitamidi.skprx), a plugin that turns the Vita into a USB host for a MIDI keyboard. This is a different mode: while it is active, the Vita is not visible to a computer and the cable needs external 5 V power. Vita Strummer currently uses only the client plugin, so test the keyboard first with [VitaMIDI-Test-v0.1.vpk](https://github.com/Senty3kat/VitaMIDI/raw/main/dist/VitaMIDI-Test-v0.1.vpk). See the [VitaMIDI](https://github.com/Senty3kat/VitaMIDI) README for details.
+There are five checkboxes: **MIDI IN**, **MIDI OUT**, **WIDE SOUND**, **KEYBOARD IN** and **SYNTH OUT**. The first two are for the computer, `WIDE SOUND` delays the right channel by 10 ms. `KEYBOARD IN` receives notes from a MIDI keyboard, `SYNTH OUT` sends notes from the Vita to a synth. Both host options use `vitamidi.skprx` and cannot be active together with MIDI IN/OUT. The host mode needs a cable with external 5 V power on VBUS. Close the menu with the X, by tapping outside the panel, or with the **Circle** button. The line `by Senty3kat` sits at the bottom of the panel.
 
 Before connecting, turn off USB mode in VitaShell and disable other USB plugins. Enable **MIDI IN** or **MIDI OUT** in Vita Strummer settings and connect the cable. Your DAW will see a device called **PS Vita USB**.
 
