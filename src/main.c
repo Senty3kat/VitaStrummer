@@ -103,6 +103,64 @@ static int g_pad_restore = 0;
 typedef struct { int id, kind, idx; } Held;
 static Held held[MAX_FINGERS];
 
+/* Тач опрашиваем в отдельном потоке чаще кадра: иначе пересечение струны находится
+ * только раз в 16 мс, бой кажется «ватным», а быстрый пикинг и тремоло срабатывают
+ * не с первого раза. Поток только кладёт сырые отчёты в кольцо; всю игровую логику
+ * по-прежнему делает главный цикл — так не меняются хитбоксы и звук. */
+#define TQ_SIZE 256
+typedef struct {
+    SceUInt64 t;
+    SceUInt8 n;
+    SceUInt8 id[MAX_FINGERS];
+    float x[MAX_FINGERS], y[MAX_FINGERS];
+} TouchSample;
+static TouchSample tq[TQ_SIZE];
+static volatile unsigned tq_head = 0, tq_tail = 0;
+static volatile int tq_run = 0;
+static SceUID tq_thid = -1;
+static int prev_ids[MAX_FINGERS], prev_n = 0;
+static SceUInt64 prev_touch_t = 0, last_glow_t = 0;
+
+static void tq_clear(void) {
+    __sync_synchronize();
+    tq_head = tq_tail;
+    __sync_synchronize();
+}
+
+static void touch_poll_once(void) {
+    SceTouchData td;
+    memset(&td, 0, sizeof(td));
+    sceTouchPeek(SCE_TOUCH_PORT_FRONT, &td, 1);
+    unsigned h = tq_head;
+    if (h - tq_tail >= TQ_SIZE) {              /* переполнение: выбросить oldest, оставить свежий */
+        __sync_synchronize();
+        tq_tail++;
+    }
+    TouchSample *s = &tq[h & (TQ_SIZE - 1)];
+    s->t = sceKernelGetProcessTimeWide();
+    int n = (int)td.reportNum;
+    if (n > MAX_FINGERS) n = MAX_FINGERS;
+    if (n < 0) n = 0;
+    s->n = (SceUInt8)n;
+    for (int k = 0; k < n; k++) {
+        s->id[k] = td.report[k].id;
+        s->x[k] = td.report[k].x / 2.0f;
+        s->y[k] = td.report[k].y / 2.0f;
+    }
+    __sync_synchronize();
+    tq_head = h + 1;
+}
+
+static int touch_poll_thread(SceSize args, void *argp) {
+    (void)args;
+    (void)argp;
+    while (tq_run) {
+        touch_poll_once();
+        sceKernelDelayThread(1500);            /* ~660 опросов/с вместо 60 */
+    }
+    return 0;
+}
+
 static int guitar(void) { return st.mode == MODE_GUITAR; }
 static const StringMap *cur_map(void) { return guitar() ? &gmap : &smap; }
 static float finger_pos(float x, float y) { return guitar() ? gtr_pos_from_y(y) : strum_pos_from_xy(x, y); }
@@ -306,6 +364,94 @@ static Held *held_find(int id) {
 
 static void touches_reset(void) {
     for (int i = 0; i < MAX_FINGERS; i++) { fingers[i].id = -1; held[i].id = -1; }
+    tq_clear();
+    prev_n = 0;
+    prev_touch_t = 0;
+    last_glow_t = 0;
+}
+
+/* эти три функции определены ниже по файлу */
+static void set_fader(int k, int v);
+static void set_volume_x(float x);
+static int touch_down_ui(int kind, int idx, float x, float y);
+
+/* Разобрать все отчёты тача, накопленные с прошлого кадра. Для гитары это принципиально:
+ * каждое пересечение струны обрабатывается со своим интервалом, а не один раз за кадр. */
+static void process_touch_samples(void) {
+    while (tq_tail != tq_head) {
+        __sync_synchronize();
+        TouchSample s = tq[tq_tail & (TQ_SIZE - 1)];
+        __sync_synchronize();
+        tq_tail++;
+
+        float sdt = prev_touch_t ? (float)(s.t - prev_touch_t) * 1e-6f : 1.0f / 60.0f;
+        if (sdt < 0.0005f) sdt = 0.0005f;
+        if (sdt > 0.05f) sdt = 0.05f;
+        prev_touch_t = s.t;
+        g_frame_dt = sdt;                       /* задержка между струнами в on_strum() */
+
+        int nrep = (int)s.n;
+        int ids[MAX_FINGERS];
+        for (int k = 0; k < nrep; k++) {
+            float x = (float)s.x[k], y = (float)s.y[k];
+            int id = s.id[k];
+            ids[k] = id;
+            int is_new = 1;
+            for (int j = 0; j < prev_n; j++) if (prev_ids[j] == id) is_new = 0;
+
+            StrumFinger *f = finger_find(id);
+            if (f) {
+                g_play_t = g_now;
+                float p = finger_pos(x, y);
+                float speed = fabsf(p - f->pos) / sdt;
+                float v = speed / (guitar() ? 30.0f : 120.0f);
+                if (v > 1.0f) v = 1.0f;
+                g_vel = guitar() ? GTR_VEL : 0.45f + 0.55f * v;
+                if (guitar()) strum_gtr_move(f, x, y, on_strum, NULL);
+                else strum_move_xy(f, x, y, cur_map(), on_strum, NULL);
+                /* подсветку не умножаем на частоту опроса: как раньше, ~60 точек в секунду */
+                if (s.t - last_glow_t >= 16000) { ui_touch_glow(f->x, f->y, x, y, 0); last_glow_t = s.t; }
+                f->x = x; f->y = y;
+                continue;
+            }
+            Held *hv = held_find(id);
+            if (hv && hv->kind == HIT_VOL) { set_volume_x(x); continue; }
+            if (hv && hv->kind == HIT_FADER) { set_fader(hv->idx, ui_fader_value(y)); continue; }
+            if (!is_new) continue;
+
+            int idx, kind = ui_hit(x, y, &idx);
+            int top = kind == HIT_MODE || kind == HIT_OCT || kind == HIT_TRN || kind == HIT_VOL || kind == HIT_KEY
+                   || kind == HIT_LOGO;
+            if (top && g_now - g_play_t < PLAY_GUARD_S) continue;
+            if (kind == HIT_PLATE) {
+                g_play_t = g_now;
+                StrumFinger *fr = finger_find(-1);
+                if (fr) {
+                    fr->x = x; fr->y = y;
+                    g_vel = 0.75f;
+                    if (guitar()) strum_gtr_down(fr, id, x, y, on_strum, NULL);
+                    else strum_down_xy(fr, id, x, y, cur_map(), on_strum, NULL);
+                    ui_touch_glow(x, y, x, y, 1);
+                    last_glow_t = s.t;
+                }
+            } else if (touch_down_ui(kind, idx, x, y)) {
+                Held *h = held_find(-1);
+                if (h) { h->id = id; h->kind = kind; h->idx = kind == HIT_VOL ? 0 : idx; }
+            }
+        }
+        /* отпущенные пальцы */
+        for (int i = 0; i < MAX_FINGERS; i++) {
+            int alive_f = 0, alive_h = 0;
+            for (int k = 0; k < nrep; k++) {
+                if (fingers[i].id >= 0 && ids[k] == fingers[i].id) alive_f = 1;
+                if (held[i].id >= 0 && ids[k] == held[i].id) alive_h = 1;
+            }
+            if (!alive_f) fingers[i].id = -1;
+            if (!alive_h) held[i].id = -1;
+        }
+        for (int k = 0; k < nrep; k++) prev_ids[k] = ids[k];
+        prev_n = nrep;
+    }
 }
 
 static void octave_step(int d) {
@@ -506,10 +652,13 @@ int main(void) {
     sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT, SCE_TOUCH_SAMPLING_STATE_START);
     sceTouchSetSamplingState(SCE_TOUCH_PORT_BACK, SCE_TOUCH_SAMPLING_STATE_START);
 
+    tq_run = 1;
+    tq_thid = sceKernelCreateThread("touch_in", touch_poll_thread, 112, 0x10000, 0, 0, NULL);
+    if (tq_thid >= 0) sceKernelStartThread(tq_thid, 0, NULL);
+    else dbg_log("touch thread=%d", (int)tq_thid);
+
     SceCtrlData pad;
-    SceTouchData touch;
     unsigned prev_buttons = 0;
-    int prev_ids[MAX_FINGERS], prev_n = 0;
     uint64_t last_t = sceKernelGetProcessTimeWide();
     uint64_t last_sys = sceKernelGetSystemTimeWide();
     float fps = 60.0f;
@@ -588,70 +737,9 @@ int main(void) {
             if (sus != st.sus) { st.sus = sus; audio_sustain(sus); ui_set_state(&st, &smap); }
         }
 
-        /* ---- тач ---- */
-        sceTouchPeek(SCE_TOUCH_PORT_FRONT, &touch, 1);
-        int nrep = (int)touch.reportNum;
-        if (nrep > MAX_FINGERS) nrep = MAX_FINGERS;
-        int ids[MAX_FINGERS];
-        for (int k = 0; k < nrep; k++) {
-            int id = touch.report[k].id;
-            float x = touch.report[k].x / 2.0f, y = touch.report[k].y / 2.0f;
-            ids[k] = id;
-            int is_new = 1;
-            for (int j = 0; j < prev_n; j++) if (prev_ids[j] == id) is_new = 0;
-
-            StrumFinger *f = finger_find(id);
-            if (f) {
-                g_play_t = g_now;
-                float p = finger_pos(x, y);
-                /* сила удара: быстрее проведение - громче и ярче (струн в секунду) */
-                float speed = fabsf(p - f->pos) / dt;
-                float v = speed / (guitar() ? 30.0f : 120.0f);
-                if (v > 1.0f) v = 1.0f;
-                /* гитара: сила постоянная (автору сила от скорости мешала и казалась задержкой) */
-                g_vel = guitar() ? GTR_VEL : 0.45f + 0.55f * v;
-                if (guitar()) strum_gtr_move(f, x, y, on_strum, NULL);       /* каждое пересечение струны */
-                else strum_move_xy(f, x, y, cur_map(), on_strum, NULL);    /* хитбоксы клавиш */
-                ui_touch_glow(f->x, f->y, x, y, 0);
-                f->x = x; f->y = y;
-                continue;
-            }
-            Held *hv = held_find(id);
-            if (hv && hv->kind == HIT_VOL) { set_volume_x(x); continue; }   /* ручку громкости тянут */
-            if (hv && hv->kind == HIT_FADER) { set_fader(hv->idx, ui_fader_value(y)); continue; }   /* и фейдеры */
-            if (!is_new) continue;
-
-            int idx, kind = ui_hit(x, y, &idx);
-            int top = kind == HIT_MODE || kind == HIT_OCT || kind == HIT_TRN || kind == HIT_VOL || kind == HIT_KEY
-                   || kind == HIT_LOGO;
-            if (top && g_now - g_play_t < PLAY_GUARD_S) continue;     /* играют - верхние кнопки спят */
-            if (kind == HIT_PLATE) {
-                g_play_t = g_now;
-                StrumFinger *fr = finger_find(-1);
-                if (fr) {
-                    fr->x = x; fr->y = y;
-                    g_vel = 0.75f;
-                    if (guitar()) strum_gtr_down(fr, id, x, y, on_strum, NULL);
-                    else strum_down_xy(fr, id, x, y, cur_map(), on_strum, NULL);
-                    ui_touch_glow(x, y, x, y, 1);
-                }
-            } else if (touch_down_ui(kind, idx, x, y)) {
-                Held *h = held_find(-1);
-                if (h) { h->id = id; h->kind = kind; h->idx = kind == HIT_VOL ? 0 : idx; }
-            }
-        }
-        /* отпущенные пальцы */
-        for (int i = 0; i < MAX_FINGERS; i++) {
-            int alive_f = 0, alive_h = 0;
-            for (int k = 0; k < nrep; k++) {
-                if (fingers[i].id >= 0 && ids[k] == fingers[i].id) alive_f = 1;
-                if (held[i].id >= 0 && ids[k] == held[i].id) alive_h = 1;
-            }
-            if (!alive_f) fingers[i].id = -1;
-            if (!alive_h) held[i].id = -1;
-        }
-        for (int k = 0; k < nrep; k++) prev_ids[k] = ids[k];
-        prev_n = nrep;
+        /* ---- тач: все отчёты, пришедшие с прошлого кадра ---- */
+        if (tq_thid < 0) touch_poll_once();     /* запасной путь, если поток не создался */
+        process_touch_samples();
 
         /* без HOLD: отпустил все кнопки аккорда (тоника, быстрые аккорды на экране, D-pad, стик) - тишина */
         {
@@ -695,6 +783,11 @@ int main(void) {
     }
 
     if (set_dirty) settings_save();
+    tq_run = 0;
+    if (tq_thid >= 0) {
+        sceKernelWaitThreadEnd(tq_thid, NULL, NULL);
+        sceKernelDeleteThread(tq_thid);
+    }
     midi_shutdown();
     audio_stop();
     vita2d_fini();

@@ -112,11 +112,19 @@ static void gtr_hit(int zone, float frac, void *u) { (void)u; if (g_gn < 16) { g
 static void test_gtr_tremolo(void) {
     StrumFinger f;
     memset(&f, 0, sizeof(f));
-    float c = gtr_string_y(2), x = 800.0f, y = c - 12.0f;     /* над третьей струной, в её полосе */
+    float c = gtr_string_y(2), x = 800.0f, y = c - 20.0f;     /* у верхнего края третьей струны */
     g_gn = 0;
     f.x = x; f.y = y;
     strum_gtr_down(&f, 1, x, y, gtr_hit, NULL);
-    CHECK(g_gn == 1 && g_ghits[0] == 2);                        /* касание - струна под пальцем */
+    CHECK(g_gn == 1 && g_ghits[0] == 2);                        /* касание сверху по струне - удар */
+    g_gn = 0;
+    f.y = c - 35.0f;                                            /* между струнами - тишина */
+    strum_gtr_down(&f, 3, x, f.y, gtr_hit, NULL);
+    CHECK(g_gn == 0);
+    g_gn = 0;
+    f.y = y;
+    strum_gtr_down(&f, 4, x, y, gtr_hit, NULL);
+    CHECK(g_gn == 1 && g_ghits[0] == 2);
     /* сразу вниз через линию - это тот же удар, второго звука нет */
     float path[] = { c + 10.0f, c - 10.0f, c + 10.0f, c - 10.0f, c + 10.0f };
     for (int i = 0; i < 5; i++) { strum_gtr_move(&f, x, path[i], gtr_hit, NULL); f.y = path[i]; }
